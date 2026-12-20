@@ -97,7 +97,7 @@ public unsafe struct PrismBackendVTable {
 /// <summary>A log callback and its user data.</summary>
 public unsafe struct PrismLogHandler {
 	/// <summary>The C field <c>fn</c>.</summary>
-	public delegate* unmanaged[Cdecl]<void*, LogLevel, byte*, byte*, void> Callback;
+	public delegate* unmanaged[Cdecl]<void*, PrismLogLevel, byte*, byte*, void> Callback;
 	/// <summary>The C field <c>userdata</c>.</summary>
 	public void* Userdata;
 }
@@ -109,7 +109,7 @@ public unsafe struct PrismPluginServices {
 	/// <summary>The C field <c>reserved</c>.</summary>
 	public uint Reserved;
 	/// <summary>The C field <c>log</c>.</summary>
-	public delegate* unmanaged[Cdecl]<PrismPluginServices*, LogLevel, byte*, void> Log;
+	public delegate* unmanaged[Cdecl]<PrismPluginServices*, PrismLogLevel, byte*, void> Log;
 }
 
 /// <summary>What a plugin backend's instance receives when it is created.</summary>
@@ -133,7 +133,7 @@ public unsafe struct PrismPluginHost {
 	/// <summary>The C field <c>reserved</c>.</summary>
 	public uint Reserved;
 	/// <summary>The C field <c>log</c>.</summary>
-	public delegate* unmanaged[Cdecl]<PrismPluginHost*, LogLevel, byte*, void> Log;
+	public delegate* unmanaged[Cdecl]<PrismPluginHost*, PrismLogLevel, byte*, void> Log;
 }
 
 /// <summary>One backend a plugin library declares.</summary>

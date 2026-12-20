@@ -67,10 +67,10 @@ let ``a custom backend can speak to memory`` () =
 let ``log messages arrive through the event`` () =
     let received = ConcurrentQueue<string>()
     let handler = EventHandler<LogMessageEventArgs>(fun _ e -> if e.Source = "FSharp" then received.Enqueue e.Message)
-    let previous = PrismLog.SetLevel LogLevel.Trace
+    let previous = PrismLog.SetLevel PrismLogLevel.Trace
     PrismLog.MessageLogged.AddHandler handler
     try
-        PrismLog.Write(LogLevel.Info, "FSharp", "Hello")
+        PrismLog.Write(PrismLogLevel.Info, "FSharp", "Hello")
         PrismLog.Flush()
     finally
         PrismLog.MessageLogged.RemoveHandler handler

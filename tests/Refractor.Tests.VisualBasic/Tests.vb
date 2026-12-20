@@ -84,10 +84,10 @@ Public Class Tests
             Sub(sender, e)
                 If e.Source = "VisualBasic" Then received.Enqueue(e.Message)
             End Sub
-        Dim previous = PrismLog.SetLevel(LogLevel.Trace)
+        Dim previous = PrismLog.SetLevel(PrismLogLevel.Trace)
         AddHandler PrismLog.MessageLogged, handler
         Try
-            PrismLog.Write(LogLevel.Info, "VisualBasic", "Hello")
+            PrismLog.Write(PrismLogLevel.Info, "VisualBasic", "Hello")
             PrismLog.Flush()
         Finally
             RemoveHandler PrismLog.MessageLogged, handler

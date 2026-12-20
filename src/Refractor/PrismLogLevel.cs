@@ -1,7 +1,7 @@
 namespace Refractor;
 
 /// <summary>How severe a log message is, ordered from least to most severe.</summary>
-public enum LogLevel {
+public enum PrismLogLevel {
 	/// <summary>Step by step detail, for following what prism does.</summary>
 	Trace,
 	/// <summary>Detail useful when debugging.</summary>

@@ -315,12 +315,12 @@ public static unsafe partial class PrismNative {
 	/// <summary>Calls <c>prism_set_log_level</c>.</summary>
 	[LibraryImport(Library, EntryPoint = "prism_set_log_level")]
 	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-	public static partial LogLevel SetLogLevel(LogLevel level);
+	public static partial PrismLogLevel SetLogLevel(PrismLogLevel level);
 
 	/// <summary>Calls <c>prism_log</c>.</summary>
 	[LibraryImport(Library, EntryPoint = "prism_log")]
 	[UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-	public static partial void Log(LogLevel level, byte* source, byte* message);
+	public static partial void Log(PrismLogLevel level, byte* source, byte* message);
 
 	/// <summary>Calls <c>prism_log_flush</c>.</summary>
 	[LibraryImport(Library, EntryPoint = "prism_log_flush")]

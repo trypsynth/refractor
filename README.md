@@ -63,7 +63,7 @@ sealed class ConsoleBackend : CustomBackend {
 ## Logging
 
 ```csharp
-PrismLog.SetLevel(LogLevel.Warning);
+PrismLog.SetLevel(PrismLogLevel.Warning);
 PrismLog.MessageLogged += (_, e) => Console.Error.WriteLine($"{e.Level} {e.Source}: {e.Message}");
 ```
 

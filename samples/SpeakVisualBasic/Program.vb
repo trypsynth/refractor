@@ -4,7 +4,7 @@ Imports Refractor
 Module Program
     Sub Main(args As String())
         AddHandler PrismLog.MessageLogged, Sub(sender, e) Console.Error.WriteLine($"{e.Level} {e.Source}: {e.Message}")
-        PrismLog.SetLevel(LogLevel.Warning)
+        PrismLog.SetLevel(PrismLogLevel.Warning)
 
         Using prism As New Prism()
             Console.WriteLine($"prism {Prism.VersionString}")

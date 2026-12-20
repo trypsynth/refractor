@@ -21,7 +21,7 @@ The rest of the options tune the polling: <xref:Refractor.PrismOptions.PollInter
 prism logs through one logger for the whole process. Handlers on <xref:Refractor.PrismLog.MessageLogged> receive each message at or above the level set with <xref:Refractor.PrismLog.SetLevel*>:
 
 ```csharp
-PrismLog.SetLevel(LogLevel.Warning);
+PrismLog.SetLevel(PrismLogLevel.Warning);
 PrismLog.MessageLogged += (_, e) => Console.Error.WriteLine($"{e.Level} {e.Source}: {e.Message}");
 ```
 

@@ -5,9 +5,9 @@ using Refractor.Interop;
 namespace Refractor;
 
 /// <summary>One of prism's log messages.</summary>
-public sealed class LogMessageEventArgs(LogLevel level, string source, string message) : EventArgs {
+public sealed class LogMessageEventArgs(PrismLogLevel level, string source, string message) : EventArgs {
 	/// <summary>How severe the message is.</summary>
-	public LogLevel Level { get; } = level;
+	public PrismLogLevel Level { get; } = level;
 
 	/// <summary>What wrote it, such as a backend's name, or "Refractor".</summary>
 	public string Source { get; } = source;
@@ -49,10 +49,10 @@ public static unsafe class PrismLog {
 	}
 
 	/// <summary>Sets the lowest level delivered and returns the one before.</summary>
-	public static LogLevel SetLevel(LogLevel level) => PrismNative.SetLogLevel(level);
+	public static PrismLogLevel SetLevel(PrismLogLevel level) => PrismNative.SetLogLevel(level);
 
 	/// <summary>Queues a message through prism's logger, below the level it is dropped.</summary>
-	public static void Write(LogLevel level, string source, string message) {
+	public static void Write(PrismLogLevel level, string source, string message) {
 		using NativeText sourceUtf8 = new(source, nameof(source), stackalloc byte[NativeText.StackSize]);
 		using NativeText messageUtf8 = new(message, nameof(message), stackalloc byte[NativeText.StackSize]);
 		fixed (byte* sourceText = sourceUtf8)
@@ -65,7 +65,7 @@ public static unsafe class PrismLog {
 	// availability handler. Logging must not fail in turn, so nothing escapes this either.
 	internal static void WriteFailure(string what, Exception error) {
 		try {
-			Write(LogLevel.Error, "Refractor", $"{what} threw {error.GetType().FullName}: {error.Message}".Replace('\0', ' '));
+			Write(PrismLogLevel.Error, "Refractor", $"{what} threw {error.GetType().FullName}: {error.Message}".Replace('\0', ' '));
 		} catch (Exception) {
 		}
 	}
@@ -77,7 +77,7 @@ public static unsafe class PrismLog {
 	public static void Shutdown() => PrismNative.LogShutdown();
 
 	[UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-	private static void Deliver(void* userdata, LogLevel level, byte* source, byte* message) {
+	private static void Deliver(void* userdata, PrismLogLevel level, byte* source, byte* message) {
 		// A failing log handler has nowhere to report to, and taking the process down over a log
 		// line would be worse than losing it, so nothing here may throw back into prism.
 		try {
