@@ -23,13 +23,20 @@ public class PrismTests {
 	[Fact]
 	public void ListsThisPlatformsBackends() {
 		using Prism prism = new();
-		Assert.All(Platform.ExpectedBackends, backend => Assert.Contains(backend.Id, prism.GetBackendIds()));
+		Assert.All(Platform.ExpectedBackends, backend => Assert.Contains(prism.Backends, info => info.Id == backend.Id && info.Name == backend.Name));
+	}
+
+	[Fact]
+	public void ReadsTheBackendsOnce() {
+		using Prism prism = new();
+		Assert.Same(prism.Backends, prism.Backends);
+		Assert.IsNotType<BackendInfo[]>(prism.Backends);
 	}
 
 	[Fact]
 	public void ListsBackendsHighestPriorityFirst() {
 		using Prism prism = new();
-		int[] priorities = [.. prism.GetBackendIds().Select(id => prism.GetBackendPriority(id) ?? -1)];
+		int[] priorities = [.. prism.Backends.Select(backend => backend.Priority)];
 		Assert.Equal(priorities.OrderDescending(), priorities);
 	}
 
@@ -37,7 +44,6 @@ public class PrismTests {
 	public void TheKnownIdsMatchTheirNames() {
 		using Prism prism = new();
 		Assert.All(Platform.ExpectedBackends, backend => {
-			Assert.Equal(backend.Name, prism.GetBackendName(backend.Id));
 			Assert.Equal(backend.Id, prism.FindBackend(backend.Name));
 		});
 	}
@@ -60,13 +66,26 @@ public class PrismTests {
 	}
 
 	[Fact]
-	public void AnUnknownIdHasNoNameOrPriority() {
+	public void AnUnknownIdIsNotRegistered() {
 		using Prism prism = new();
 		Assert.False(prism.HasBackend(BackendId.Invalid));
-		Assert.Null(prism.GetBackendName(new BackendId(42)));
-		Assert.Null(prism.GetBackendPriority(new BackendId(42)));
+		Assert.DoesNotContain(prism.Backends, backend => backend.Id == new BackendId(42));
 		Assert.True(prism.HasBackend(Platform.AnyBackend.Id));
 	}
+
+#pragma warning disable REFRACTOR001
+	[Fact]
+	public void TheLookupsBackendsReplacesStillWork() {
+		using Prism prism = new();
+		Assert.Equal(prism.Backends.Select(backend => backend.Id), prism.GetBackendIds());
+		Assert.All(prism.Backends, backend => {
+			Assert.Equal(backend.Name, prism.GetBackendName(backend.Id));
+			Assert.Equal(backend.Priority, prism.GetBackendPriority(backend.Id));
+		});
+		Assert.Null(prism.GetBackendName(new BackendId(42)));
+		Assert.Null(prism.GetBackendPriority(new BackendId(42)));
+	}
+#pragma warning restore REFRACTOR001
 
 	[Fact]
 	public void CreatingAnUnknownBackendThrows() {
@@ -91,7 +110,7 @@ public class PrismTests {
 	public void ADisposedContextRefusesToWork() {
 		Prism prism = new();
 		prism.Dispose();
-		Assert.Throws<ObjectDisposedException>(prism.GetBackendIds);
+		Assert.Throws<ObjectDisposedException>(() => prism.Backends);
 		prism.Dispose();
 	}
 

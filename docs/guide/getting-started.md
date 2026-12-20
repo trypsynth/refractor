@@ -43,7 +43,11 @@ if (prism.TryFindBackend("NVDA", out BackendId nvda)) {
 }
 ```
 
-<xref:Refractor.Prism.GetBackendIds> lists every registered backend, highest priority first. Registered does not mean usable: a screen reader that is not running is registered all the same.
+<xref:Refractor.Prism.Backends> lists every registered backend with its name and priority, highest priority first. Registered does not mean usable: a screen reader that is not running is registered all the same.
+
+```csharp
+foreach (BackendInfo info in prism.Backends) Console.WriteLine($"{info.Name} (priority {info.Priority})");
+```
 
 `CreateBest` and `AcquireBest` skip backends that report <xref:Refractor.BackendFeatures.RequiresExplicitSelection>, so those only come by id. Two are built in. <xref:Refractor.BackendId.Clipboard> puts text on the clipboard, and <xref:Refractor.BackendId.NoSpeech> accepts every call and makes no sound, which is handy in tests.
 

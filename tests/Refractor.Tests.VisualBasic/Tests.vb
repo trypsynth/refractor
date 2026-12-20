@@ -105,4 +105,12 @@ Public Class Tests
             End Using
         End Using
     End Sub
+
+    <Fact>
+    Public Sub ListsTheRegisteredBackendsWithTheirNames()
+        Using prism As New Prism()
+            Dim noSpeech = prism.Backends.First(Function(backend) backend.Id = BackendId.NoSpeech)
+            Assert.Equal("No Speech", noSpeech.Name)
+        End Using
+    End Sub
 End Class

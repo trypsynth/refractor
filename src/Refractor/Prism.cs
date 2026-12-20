@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Refractor.Interop;
@@ -10,6 +11,7 @@ namespace Refractor;
 /// </summary>
 public sealed unsafe class Prism : IDisposable {
 	private readonly ContextHandle _handle;
+	private IReadOnlyList<BackendInfo>? _backends;
 
 	/// <summary>Creates a context, with prism's built-in backends unless <paramref name="options"/> binds a <see cref="Registry"/>.</summary>
 	public Prism(PrismOptions? options = null) {
@@ -49,7 +51,20 @@ public sealed unsafe class Prism : IDisposable {
 	/// <summary>prism's description of an error, such as "Backend not available".</summary>
 	public static string GetErrorMessage(PrismError error) => Utf8.Decode(PrismNative.ErrorString(error)) ?? error.ToString();
 
-	/// <summary>Every registered backend, highest priority first. Registered is not the same as usable.</summary>
+	/// <summary>
+	/// Every registered backend, highest priority first. Registered is not the same as usable: a
+	/// screen reader that is not running is registered all the same. A context's registry never
+	/// changes, so the list is read once.
+	/// </summary>
+	public IReadOnlyList<BackendInfo> Backends {
+		get {
+			using Lease lease = Borrow();
+			return _backends ??= ReadBackends(Native(lease));
+		}
+	}
+
+	/// <summary>Every registered backend's id, highest priority first.</summary>
+	[Obsolete("Use Backends, which has each backend's name and priority too.", DiagnosticId = "REFRACTOR001")]
 	public IReadOnlyList<BackendId> GetBackendIds() {
 		using Lease lease = Borrow();
 		PrismContext* context = Native(lease);
@@ -78,12 +93,14 @@ public sealed unsafe class Prism : IDisposable {
 	}
 
 	/// <summary>The name of a registered backend, or null when the id is not registered.</summary>
+	[Obsolete("Use Backends, or the Name of a Backend.", DiagnosticId = "REFRACTOR001")]
 	public string? GetBackendName(BackendId id) {
 		using Lease lease = Borrow();
 		return Utf8.Decode(PrismNative.RegistryName(Native(lease), id.Value));
 	}
 
 	/// <summary>Higher runs first in <see cref="CreateBest"/>. Null when the id is not registered.</summary>
+	[Obsolete("Use Backends.", DiagnosticId = "REFRACTOR001")]
 	public int? GetBackendPriority(BackendId id) {
 		using Lease lease = Borrow();
 		int priority = PrismNative.RegistryPriority(Native(lease), id.Value);
@@ -151,6 +168,15 @@ public sealed unsafe class Prism : IDisposable {
 	private Lease Borrow() => new(_handle, nameof(Prism));
 
 	private static PrismContext* Native(in Lease lease) => (PrismContext*)lease.Pointer;
+
+	private static ReadOnlyCollection<BackendInfo> ReadBackends(PrismContext* context) {
+		BackendInfo[] backends = new BackendInfo[checked((int)PrismNative.RegistryCount(context))];
+		for (int index = 0; index < backends.Length; index++) {
+			ulong id = PrismNative.RegistryIdAt(context, (nuint)index);
+			backends[index] = new BackendInfo(new BackendId(id), Utf8.Decode(PrismNative.RegistryName(context, id)) ?? string.Empty, PrismNative.RegistryPriority(context, id));
+		}
+		return Array.AsReadOnly(backends);
+	}
 
 	private static GCHandle Configure(ref PrismConfig config, PrismOptions options, in Lease registry) {
 		if (options.Registry is not null) config.Registry = (PrismRegistry*)registry.Pointer;

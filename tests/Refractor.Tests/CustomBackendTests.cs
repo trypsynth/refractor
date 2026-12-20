@@ -8,9 +8,8 @@ public class CustomBackendTests {
 	public void RegistersUnderTheNameGiven() {
 		using Harness harness = new();
 		Assert.Equal(harness.Id, harness.Prism.FindBackend(Name));
-		Assert.Equal(Name, harness.Prism.GetBackendName(harness.Id));
-		Assert.Equal(HighestPriority, harness.Prism.GetBackendPriority(harness.Id));
-		Assert.Contains(Platform.AnyBackend.Id, harness.Prism.GetBackendIds());
+		Assert.Equal(new BackendInfo(harness.Id, Name, HighestPriority), harness.Prism.Backends[0]);
+		Assert.Contains(harness.Prism.Backends, backend => backend.Id == Platform.AnyBackend.Id);
 	}
 
 	[Fact]

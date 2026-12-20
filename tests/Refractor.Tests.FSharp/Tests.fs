@@ -85,3 +85,9 @@ let ``a custom backend's operations are found from its overrides`` () =
     use prism = new Prism(PrismOptions(Registry = registry))
     use backend = prism.Create id
     Assert.Equal(BackendFeatures.Speak ||| BackendFeatures.SpeakToMemory ||| BackendFeatures.IsSupportedAtRuntime, backend.GetFeatures())
+
+[<Fact>]
+let ``lists the registered backends with their names`` () =
+    use prism = new Prism()
+    let noSpeech = prism.Backends |> Seq.find (fun backend -> backend.Id = BackendId.NoSpeech)
+    Assert.Equal("No Speech", noSpeech.Name)

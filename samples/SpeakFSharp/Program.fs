@@ -6,8 +6,8 @@ open Refractor
 let main args =
     use prism = new Prism()
     printfn "prism %s" Prism.VersionString
-    for id in prism.GetBackendIds() do
-        printfn "  %s (priority %d)" (prism.GetBackendName id) ((prism.GetBackendPriority id).GetValueOrDefault())
+    for info in prism.Backends do
+        printfn "  %s (priority %d)" info.Name info.Priority
 
     if args = [| "--list" |] then
         0

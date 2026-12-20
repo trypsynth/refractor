@@ -8,8 +8,8 @@ Module Program
 
         Using prism As New Prism()
             Console.WriteLine($"prism {Prism.VersionString}")
-            For Each id In prism.GetBackendIds()
-                Console.WriteLine($"  {prism.GetBackendName(id)} (priority {prism.GetBackendPriority(id)})")
+            For Each info In prism.Backends
+                Console.WriteLine($"  {info.Name} (priority {info.Priority})")
             Next
             If args.Length = 1 AndAlso args(0) = "--list" Then Return
 

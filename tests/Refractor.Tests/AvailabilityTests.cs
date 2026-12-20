@@ -67,7 +67,7 @@ public class AvailabilityTests {
 		using Prism prism = new(new PrismOptions { AvailabilityChanged = (_, _, _) => { } });
 		prism.PauseAvailabilityPolling();
 		prism.ResumeAvailabilityPolling();
-		Assert.NotEmpty(prism.GetBackendIds());
+		Assert.NotEmpty(prism.Backends);
 	}
 
 	private sealed class ToggledBackend : CustomBackend {
