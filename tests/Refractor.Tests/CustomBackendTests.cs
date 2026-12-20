@@ -160,7 +160,7 @@ public class CustomBackendTests {
 		using Backend backend = harness.CreateInitialized();
 		backend.RefreshVoices();
 		Assert.Equal(1, harness.Last.Refreshes);
-		Assert.Equal(3, backend.VoiceCount);
+		Assert.Equal(3, backend.GetVoices().Count);
 	}
 
 	[Fact]
@@ -211,20 +211,58 @@ public class CustomBackendTests {
 		using Backend backend = harness.CreateInitialized();
 		IReadOnlyList<Voice> voices = backend.GetVoices();
 		Assert.Equal([new Voice(0, "Alpha", "en-US"), new Voice(1, "Bravo", "fr-FR"), new Voice(2, "Charlie", "de-DE")], voices);
-		Assert.Equal("Charlie", backend.GetVoiceName(2));
-		Assert.Equal("Alpha", backend.GetVoiceName(0));
 	}
 
 	[Fact]
 	public void SwitchesVoices() {
 		using Harness harness = new();
 		using Backend backend = harness.CreateInitialized();
-		Assert.Equal(0, backend.VoiceIndex);
+		IReadOnlyList<Voice> voices = backend.GetVoices();
+		Assert.Equal(voices[0], backend.Voice);
+		backend.Voice = voices[2];
+		Assert.Equal(voices[2], backend.Voice);
+	}
+
+	[Fact]
+	public void RefusesAVoiceTheBackendDoesNotHave() {
+		using Harness harness = new();
+		using Backend backend = harness.CreateInitialized();
+		ArgumentException error = Assert.Throws<ArgumentException>(() => backend.Voice = new Voice(5, "Zulu", null));
+		Assert.Equal("value", error.ParamName);
+		Assert.Equal("Recording has no voice named Zulu. (Parameter 'value')", error.Message);
+		Assert.Throws<ArgumentNullException>(() => backend.Voice = null!);
+		Assert.Throws<ArgumentOutOfRangeException>(() => backend.Voice = new Voice(-1, "Alpha", null));
+		Assert.Equal("Alpha", backend.Voice.Name);
+	}
+
+	[Fact]
+	public void AVoiceKeptAcrossARefreshFindsItsNewIndex() {
+		using RegistryBuilder builder = new();
+		BackendId id = builder.AddBackend<GrowingBackend>("Growing", 1);
+		using Registry registry = builder.Freeze();
+		using Prism prism = new(new PrismOptions { Registry = registry });
+		using Backend backend = prism.Create(id);
+		backend.Initialize();
+		Voice charlie = backend.GetVoices()[2];
+		backend.RefreshVoices();
+		backend.Voice = charlie;
+		Assert.Equal(new Voice(3, "Charlie", null), backend.Voice);
+	}
+
+#pragma warning disable REFRACTOR001
+	[Fact]
+	public void TheMembersVoiceReplacesStillWork() {
+		using Harness harness = new();
+		using Backend backend = harness.CreateInitialized();
+		Assert.Equal(3, backend.VoiceCount);
+		Assert.Equal("Charlie", backend.GetVoiceName(2));
+		Assert.Equal("de-DE", backend.GetVoiceLanguage(2));
 		backend.VoiceIndex = 2;
 		Assert.Equal(2, backend.VoiceIndex);
 		Assert.Equal(PrismError.VoiceNotFound, Assert.Throws<PrismException>(() => backend.VoiceIndex = 9).Error);
 		Assert.Throws<ArgumentOutOfRangeException>(() => backend.VoiceIndex = -1);
 	}
+#pragma warning restore REFRACTOR001
 
 	[Fact]
 	public void ReportsTheAudioFormat() {
@@ -362,7 +400,6 @@ public class CustomBackendTests {
 		using Prism prism = new(new PrismOptions { Registry = registry });
 		using Backend backend = prism.Create(id);
 		backend.Initialize();
-		Assert.Null(backend.GetVoiceLanguage(0));
 		Assert.Equal([new Voice(0, "Plain", null)], backend.GetVoices());
 	}
 
@@ -430,6 +467,21 @@ public class CustomBackendTests {
 	}
 
 	private sealed class InertBackend : CustomBackend;
+
+	private sealed class GrowingBackend : CustomBackend {
+		private readonly List<string> _voices = ["Alpha", "Bravo", "Charlie"];
+		private int _voice;
+
+		public override void RefreshVoices() => _voices.Insert(0, "Newer");
+
+		public override int CountVoices() => _voices.Count;
+
+		public override string GetVoiceName(int index) => _voices[index];
+
+		public override void SetVoice(int index) => _voice = index;
+
+		public override int GetVoice() => _voice;
+	}
 
 	private sealed class HidingBackend : CustomBackend {
 		public override void Speak(string text, bool interrupt) { }

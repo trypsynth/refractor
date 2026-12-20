@@ -8,7 +8,10 @@ namespace Refractor;
 /// <summary>Receives synthesized audio: interleaved samples in [-1, 1], valid only during the call.</summary>
 public delegate void AudioCallback(ReadOnlySpan<float> samples, int channels, int sampleRate);
 
-/// <summary>A voice a backend offers. <see cref="Index"/> can change after <see cref="Backend.RefreshVoices"/>.</summary>
+/// <summary>A voice a backend offers, from <see cref="Backend.GetVoices"/> or <see cref="Backend.Voice"/>.</summary>
+/// <param name="Index">Where the voice is in the backend's list. It can change after <see cref="Backend.RefreshVoices"/>.</param>
+/// <param name="Name">The voice's name, which is how <see cref="Backend.Voice"/> finds it again after its index changes.</param>
+/// <param name="Language">The voice's language, such as "en-US", or null when the backend reports none.</param>
 public sealed record Voice(int Index, string Name, string? Language);
 
 /// <summary>
@@ -163,13 +166,14 @@ public sealed unsafe class Backend : IDisposable {
 		}
 	}
 
-	/// <summary>Picks up newly installed voices. Indexes may move, so store voice names, not indexes.</summary>
+	/// <summary>Picks up newly installed voices. Indexes may move, but setting <see cref="Voice"/> finds a voice from before by its name.</summary>
 	public void RefreshVoices() {
 		using Lease lease = Borrow();
 		Check(PrismNative.BackendRefreshVoices(Native(lease)));
 	}
 
 	/// <summary>How many voices the backend has.</summary>
+	[Obsolete("Use GetVoices().", DiagnosticId = "REFRACTOR001")]
 	public int VoiceCount {
 		get {
 			using Lease lease = Borrow();
@@ -180,6 +184,7 @@ public sealed unsafe class Backend : IDisposable {
 	}
 
 	/// <summary>The name of the voice at <paramref name="index"/>.</summary>
+	[Obsolete("Use GetVoices(), or Voice for the current voice.", DiagnosticId = "REFRACTOR001")]
 	public string GetVoiceName(int index) {
 		using Lease lease = Borrow();
 		byte* name;
@@ -188,6 +193,7 @@ public sealed unsafe class Backend : IDisposable {
 	}
 
 	/// <summary>The voice's language, such as "en-US", or null when the backend reports none for it.</summary>
+	[Obsolete("Use GetVoices(), or Voice for the current voice.", DiagnosticId = "REFRACTOR001")]
 	public string? GetVoiceLanguage(int index) {
 		using Lease lease = Borrow();
 		byte* language;
@@ -197,6 +203,7 @@ public sealed unsafe class Backend : IDisposable {
 	}
 
 	/// <summary>The index of the current voice.</summary>
+	[Obsolete("Use Voice.", DiagnosticId = "REFRACTOR001")]
 	public int VoiceIndex {
 		get {
 			using Lease lease = Borrow();
@@ -210,12 +217,32 @@ public sealed unsafe class Backend : IDisposable {
 		}
 	}
 
-	/// <summary>Every voice, with its language when the backend reports one.</summary>
+	/// <summary>
+	/// The current voice. Setting it selects the voice at its <see cref="Voice.Index"/> when the
+	/// name there still matches, and otherwise the voice with its <see cref="Voice.Name"/>, so a
+	/// voice kept across <see cref="RefreshVoices"/> still selects the same one. Setting a voice the
+	/// backend no longer has throws <see cref="ArgumentException"/>.
+	/// </summary>
+	public Voice Voice {
+		get {
+			using Lease lease = Borrow();
+			nuint index;
+			Check(PrismNative.BackendGetVoice(Native(lease), &index), "reading Voice");
+			return ReadVoice(Native(lease), index, "reading Voice");
+		}
+		set {
+			using Lease lease = Borrow();
+			Check(PrismNative.BackendSetVoice(Native(lease), FindVoice(Native(lease), value)), "setting Voice");
+		}
+	}
+
+	/// <summary>Every voice, with its language when the backend reports one. It asks the backend once per voice, so keep the result.</summary>
 	public IReadOnlyList<Voice> GetVoices() {
-		int count = VoiceCount;
-		bool hasLanguages = Supports(BackendFeatures.GetVoiceLanguage);
-		Voice[] voices = new Voice[count];
-		for (int index = 0; index < count; index++) voices[index] = new Voice(index, GetVoiceName(index), hasLanguages ? GetVoiceLanguage(index) : null);
+		using Lease lease = Borrow();
+		nuint count;
+		Check(PrismNative.BackendCountVoices(Native(lease), &count));
+		Voice[] voices = new Voice[checked((int)count)];
+		for (int index = 0; index < voices.Length; index++) voices[index] = ReadVoice(Native(lease), (nuint)index, nameof(GetVoices));
 		return voices;
 	}
 
@@ -262,6 +289,32 @@ public sealed unsafe class Backend : IDisposable {
 	private static nuint Index(int index) {
 		ArgumentOutOfRangeException.ThrowIfNegative(index);
 		return (nuint)index;
+	}
+
+	// prism keeps a voice's name only until the next name or language call, so it is decoded first.
+	private Voice ReadVoice(PrismBackend* backend, nuint index, string operation) {
+		byte* text;
+		Check(PrismNative.BackendGetVoiceName(backend, index, &text), operation);
+		string name = Utf8.Decode(text) ?? string.Empty;
+		PrismError error = PrismNative.BackendGetVoiceLanguage(backend, index, &text);
+		if (error != PrismError.NotImplemented) Check(error, operation);
+		string? language = error == PrismError.Ok ? Utf8.Decode(text) : null;
+		return new Voice(checked((int)index), name, string.IsNullOrEmpty(language) ? null : language);
+	}
+
+	// Without a count or a name to check against, the index is all there is to go on.
+	private nuint FindVoice(PrismBackend* backend, Voice voice) {
+		ArgumentNullException.ThrowIfNull(voice, "value");
+		ArgumentOutOfRangeException.ThrowIfNegative(voice.Index, "value");
+		nuint index = (nuint)voice.Index;
+		nuint count;
+		byte* name;
+		if (PrismNative.BackendCountVoices(backend, &count) != PrismError.Ok) return index;
+		if (index < count && (PrismNative.BackendGetVoiceName(backend, index, &name) != PrismError.Ok || Utf8.Decode(name) == voice.Name)) return index;
+		for (index = 0; index < count; index++) {
+			if (PrismNative.BackendGetVoiceName(backend, index, &name) == PrismError.Ok && Utf8.Decode(name) == voice.Name) return index;
+		}
+		throw new ArgumentException($"{Name} has no voice named {voice.Name}.", "value");
 	}
 
 	private static void CheckLevel(float value) {

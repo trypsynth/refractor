@@ -91,3 +91,12 @@ let ``lists the registered backends with their names`` () =
     use prism = new Prism()
     let noSpeech = prism.Backends |> Seq.find (fun backend -> backend.Id = BackendId.NoSpeech)
     Assert.Equal("No Speech", noSpeech.Name)
+
+[<Fact>]
+let ``selects a voice from the list`` () =
+    use prism = new Prism()
+    use backend = prism.Create BackendId.NoSpeech
+    backend.Initialize() |> ignore
+    let voice = backend.GetVoices() |> Seq.head
+    backend.Voice <- voice
+    Assert.Equal(voice, backend.Voice)

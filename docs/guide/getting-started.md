@@ -81,14 +81,15 @@ Every other failure prism reports throws <xref:Refractor.PrismException>, whose 
 
 ## Voices, rate, pitch and volume
 
-<xref:Refractor.Backend.Volume>, <xref:Refractor.Backend.Rate> and <xref:Refractor.Backend.Pitch> each run from 0 to 1. A rate of 0.5 is always the backend's default. <xref:Refractor.Backend.GetVoices> lists the voices, each with its language when the backend reports one, and <xref:Refractor.Backend.VoiceIndex> picks one:
+<xref:Refractor.Backend.Volume>, <xref:Refractor.Backend.Rate> and <xref:Refractor.Backend.Pitch> each run from 0 to 1. A rate of 0.5 is always the backend's default. <xref:Refractor.Backend.GetVoices> lists the voices, each with its language when the backend reports one, and <xref:Refractor.Backend.Voice> is the current one. Set it to switch voices:
 
 ```csharp
-foreach (Voice voice in backend.GetVoices()) Console.WriteLine($"{voice.Index}: {voice.Name} ({voice.Language})");
-backend.VoiceIndex = 2;
+IReadOnlyList<Voice> voices = backend.GetVoices();
+foreach (Voice voice in voices) Console.WriteLine($"{voice.Name} ({voice.Language})");
+backend.Voice = voices.First(voice => voice.Language == "fr-FR");
 ```
 
-A voice's index can change after <xref:Refractor.Backend.RefreshVoices>, so store a voice's name, not its index.
+A voice's index can change after <xref:Refractor.Backend.RefreshVoices>, such as when a new voice is installed. Setting `Voice` checks that the voice at the index still has the same name, and finds the voice by its name when it does not, so a `Voice` you kept still selects the same voice. Setting a voice the backend no longer has throws `ArgumentException`.
 
 ## Synthesizing to memory
 

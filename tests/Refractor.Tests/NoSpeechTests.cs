@@ -28,6 +28,8 @@ public class NoSpeechTests {
 		backend.Rate = 0.75f;
 		Assert.Equal(0.75f, backend.Rate);
 		Assert.Equal([new Voice(0, "No Speech", "und")], backend.GetVoices());
+		backend.Voice = backend.GetVoices()[0];
+		Assert.Equal(new Voice(0, "No Speech", "und"), backend.Voice);
 	}
 
 	[Fact]

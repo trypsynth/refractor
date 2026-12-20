@@ -113,4 +113,14 @@ Public Class Tests
             Assert.Equal("No Speech", noSpeech.Name)
         End Using
     End Sub
+
+    <Fact>
+    Public Sub SelectsAVoiceFromTheList()
+        Using prism As New Prism(), backend = prism.Create(BackendId.NoSpeech)
+            backend.Initialize()
+            Dim voice = backend.GetVoices().First()
+            backend.Voice = voice
+            Assert.Equal(voice, backend.Voice)
+        End Using
+    End Sub
 End Class

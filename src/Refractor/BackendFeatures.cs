@@ -41,15 +41,15 @@ public enum BackendFeatures : ulong {
 	GetPitch = 1UL << 15,
 	/// <summary><see cref="Backend.RefreshVoices"/>.</summary>
 	RefreshVoices = 1UL << 16,
-	/// <summary><see cref="Backend.VoiceCount"/>.</summary>
+	/// <summary>Counting voices, for <see cref="Backend.GetVoices"/>.</summary>
 	CountVoices = 1UL << 17,
-	/// <summary><see cref="Backend.GetVoiceName"/>.</summary>
+	/// <summary>Voice names, for <see cref="Backend.GetVoices"/> and <see cref="Backend.Voice"/>.</summary>
 	GetVoiceName = 1UL << 18,
-	/// <summary><see cref="Backend.GetVoiceLanguage"/>.</summary>
+	/// <summary>Voice languages. Without it, <see cref="Voice.Language"/> is null.</summary>
 	GetVoiceLanguage = 1UL << 19,
-	/// <summary>Getting <see cref="Backend.VoiceIndex"/>.</summary>
+	/// <summary>Getting <see cref="Backend.Voice"/>.</summary>
 	GetVoice = 1UL << 20,
-	/// <summary>Setting <see cref="Backend.VoiceIndex"/>.</summary>
+	/// <summary>Setting <see cref="Backend.Voice"/>.</summary>
 	SetVoice = 1UL << 21,
 	/// <summary><see cref="Backend.Channels"/>.</summary>
 	GetChannels = 1UL << 22,
