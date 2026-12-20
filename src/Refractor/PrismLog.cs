@@ -53,8 +53,10 @@ public static unsafe class PrismLog {
 
 	/// <summary>Queues a message through prism's logger, below the level it is dropped.</summary>
 	public static void Write(LogLevel level, string source, string message) {
-		fixed (byte* sourceText = Utf8.Encode(source, nameof(source)))
-		fixed (byte* messageText = Utf8.Encode(message, nameof(message))) {
+		using NativeText sourceUtf8 = new(source, nameof(source), stackalloc byte[NativeText.StackSize]);
+		using NativeText messageUtf8 = new(message, nameof(message), stackalloc byte[NativeText.StackSize]);
+		fixed (byte* sourceText = sourceUtf8)
+		fixed (byte* messageText = messageUtf8) {
 			PrismNative.Log(level, sourceText, messageText);
 		}
 	}

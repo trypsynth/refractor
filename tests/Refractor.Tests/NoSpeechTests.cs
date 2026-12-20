@@ -33,6 +33,22 @@ public class NoSpeechTests {
 	}
 
 	[Fact]
+	public void SpeakingAllocatesNothing() {
+		using Prism prism = new();
+		using Backend backend = prism.Create(BackendId.NoSpeech);
+		backend.Initialize();
+		string text = new('a', 2000);
+		backend.Speak("Warm");
+		backend.Speak(text);
+		long before = GC.GetAllocatedBytesForCurrentThread();
+		for (int index = 0; index < 100; index++) {
+			backend.Speak("Hello");
+			backend.Speak(text);
+		}
+		Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+	}
+
+	[Fact]
 	public void SynthesizesSilence() {
 		using Prism prism = new();
 		using Backend backend = prism.Create(BackendId.NoSpeech);

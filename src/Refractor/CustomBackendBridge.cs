@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text;
 using Refractor.Interop;
 
 namespace Refractor;
@@ -281,10 +282,12 @@ internal static unsafe class CustomBackendBridge {
 		public CustomBackend Backend { get; } = backend;
 
 		public byte* Hold(string value) {
-			byte[] bytes = Utf8.Encode(value, nameof(value));
+			Utf8.Check(value, nameof(value));
+			int length = Encoding.UTF8.GetByteCount(value);
 			ReleaseText();
-			_text = (byte*)NativeMemory.Alloc((nuint)bytes.Length);
-			bytes.CopyTo(new Span<byte>(_text, bytes.Length));
+			_text = (byte*)NativeMemory.Alloc((nuint)length + 1);
+			Encoding.UTF8.GetBytes(value, new Span<byte>(_text, length));
+			_text[length] = 0;
 			return _text;
 		}
 

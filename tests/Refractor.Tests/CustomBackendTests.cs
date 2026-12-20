@@ -32,6 +32,21 @@ public class CustomBackendTests {
 		Assert.Equal([("Café, naïve, 😀", false), ("Now", true)], harness.Last.Spoken);
 	}
 
+	[Theory]
+	[InlineData(169)]
+	[InlineData(170)]
+	[InlineData(171)]
+	[InlineData(5000)]
+	public void TextOfAnyLengthReachesTheBackendIntact(int length) {
+		using Harness harness = new();
+		using Backend backend = harness.CreateInitialized();
+		string text = new('€', length);
+		string mixed = string.Concat(Enumerable.Repeat("Café 😀 ", length / 8 + 1));
+		backend.Speak(text);
+		backend.Speak(mixed);
+		Assert.Equal([(text, false), (mixed, false)], harness.Last.Spoken);
+	}
+
 	[Fact]
 	public void TheBestBackendIsTheHighestPriorityThatStarts() {
 		using Harness harness = new();

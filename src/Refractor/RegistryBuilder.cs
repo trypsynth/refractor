@@ -43,7 +43,7 @@ public sealed unsafe class RegistryBuilder : IDisposable {
 	public BackendId AddBackend(string name, int priority, BackendFeatures features, Func<CustomBackend?> factory) {
 		ArgumentNullException.ThrowIfNull(factory);
 		ArgumentOutOfRangeException.ThrowIfNegative(priority);
-		byte[] nativeName = Utf8.Encode(name, nameof(name));
+		using NativeText nativeName = new(name, nameof(name), stackalloc byte[NativeText.StackSize]);
 		PrismBackendVTable vtable = CustomBackendBridge.CreateVTable(features);
 		using Lease lease = Borrow();
 		GCHandle factoryHandle = GCHandle.Alloc(factory);
@@ -67,7 +67,8 @@ public sealed unsafe class RegistryBuilder : IDisposable {
 		if (priorityOverride is int priority) ArgumentOutOfRangeException.ThrowIfNegative(priority, nameof(priorityOverride));
 		using Lease lease = Borrow();
 		nuint count;
-		fixed (byte* text = Utf8.Encode(path, nameof(path))) {
+		using NativeText utf8 = new(path, nameof(path), stackalloc byte[NativeText.StackSize]);
+		fixed (byte* text = utf8) {
 			PrismException.ThrowIfFailed(PrismNative.RegistryBuilderAddLibrary(Native(lease), text, priorityOverride ?? -1, &count));
 		}
 		return checked((int)count);

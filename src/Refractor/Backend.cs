@@ -57,7 +57,8 @@ public sealed unsafe class Backend : IDisposable {
 	/// <summary>Speaks, and may return before the speech ends. Without interrupting, most backends queue.</summary>
 	public void Speak(string text, bool interrupt = false) {
 		using Lease lease = Borrow();
-		fixed (byte* native = Utf8.Encode(text, nameof(text))) Check(PrismNative.BackendSpeak(Native(lease), native, interrupt));
+		using NativeText utf8 = new(text, nameof(text), stackalloc byte[NativeText.StackSize]);
+		fixed (byte* native = utf8) Check(PrismNative.BackendSpeak(Native(lease), native, interrupt));
 	}
 
 	/// <summary>
@@ -71,7 +72,8 @@ public sealed unsafe class Backend : IDisposable {
 		GCHandle handle = GCHandle.Alloc(delivery);
 		try {
 			using Lease lease = Borrow();
-			fixed (byte* native = Utf8.Encode(text, nameof(text))) {
+			using NativeText utf8 = new(text, nameof(text), stackalloc byte[NativeText.StackSize]);
+			fixed (byte* native = utf8) {
 				PrismError error = PrismNative.BackendSpeakToMemory(Native(lease), native, &DeliverAudio, (void*)GCHandle.ToIntPtr(handle));
 				delivery.Failure?.Throw();
 				Check(error);
@@ -84,13 +86,15 @@ public sealed unsafe class Backend : IDisposable {
 	/// <summary>Shows text on the user's braille display.</summary>
 	public void Braille(string text) {
 		using Lease lease = Borrow();
-		fixed (byte* native = Utf8.Encode(text, nameof(text))) Check(PrismNative.BackendBraille(Native(lease), native));
+		using NativeText utf8 = new(text, nameof(text), stackalloc byte[NativeText.StackSize]);
+		fixed (byte* native = utf8) Check(PrismNative.BackendBraille(Native(lease), native));
 	}
 
 	/// <summary>Speech and braille together. Success can mean only one of them worked.</summary>
 	public void Output(string text, bool interrupt = false) {
 		using Lease lease = Borrow();
-		fixed (byte* native = Utf8.Encode(text, nameof(text))) Check(PrismNative.BackendOutput(Native(lease), native, interrupt));
+		using NativeText utf8 = new(text, nameof(text), stackalloc byte[NativeText.StackSize]);
+		fixed (byte* native = utf8) Check(PrismNative.BackendOutput(Native(lease), native, interrupt));
 	}
 
 	/// <summary>Stops this backend's speech and drops its queue. A screen reader's own speech carries on.</summary>

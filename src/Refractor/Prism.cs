@@ -76,7 +76,8 @@ public sealed unsafe class Prism : IDisposable {
 	/// <summary>Finds a backend by its exact, case sensitive name, such as "NVDA".</summary>
 	public BackendId? FindBackend(string name) {
 		using Lease lease = Borrow();
-		fixed (byte* text = Utf8.Encode(name, nameof(name))) {
+		using NativeText utf8 = new(name, nameof(name), stackalloc byte[NativeText.StackSize]);
+		fixed (byte* text = utf8) {
 			ulong id = PrismNative.RegistryId(Native(lease), text);
 			return id == 0 ? null : new BackendId(id);
 		}
