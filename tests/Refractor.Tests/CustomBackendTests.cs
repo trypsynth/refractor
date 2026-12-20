@@ -17,8 +17,8 @@ public class CustomBackendTests {
 	public void ANewInstanceMustBeInitializedFirst() {
 		using Harness harness = new();
 		using Backend backend = harness.Prism.Create(harness.Id);
-		PrismException error = Assert.Throws<PrismException>(() => backend.Speak("Too soon"));
-		Assert.Equal(PrismError.NotInitialized, error.Error);
+		InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => backend.Speak("Too soon"));
+		Assert.Equal(PrismError.NotInitialized, Assert.IsType<PrismException>(error.InnerException).Error);
 		Assert.True(backend.Initialize());
 		Assert.False(backend.Initialize());
 		Assert.True(harness.Last.Initialized);
@@ -49,7 +49,7 @@ public class CustomBackendTests {
 	}
 
 	[Fact]
-	public void AnUndeclaredOperationIsNotImplemented() {
+	public void AnUndeclaredOperationIsNotSupported() {
 		using RegistryBuilder builder = new();
 		BackendId id = builder.AddBackend("SpeechOnly", 1, BackendFeatures.Speak, () => new RecordingBackend());
 		using Registry registry = builder.Freeze();
@@ -57,10 +57,23 @@ public class CustomBackendTests {
 		using Backend backend = prism.Create(id);
 		backend.Initialize();
 		Assert.Equal(BackendFeatures.Speak | BackendFeatures.IsSupportedAtRuntime, backend.GetFeatures());
-		Assert.Equal(PrismError.NotImplemented, Assert.Throws<PrismException>(backend.Pause).Error);
-		Assert.Equal(PrismError.NotImplemented, Assert.Throws<PrismException>(() => backend.Rate).Error);
-		Assert.Equal(PrismError.NotImplemented, Assert.Throws<PrismException>(() => backend.Braille("Hello")).Error);
-		Assert.Equal(PrismError.NotImplemented, Assert.Throws<PrismException>(() => backend.GetVoices()).Error);
+		NotSupportedException error = Assert.Throws<NotSupportedException>(backend.Pause);
+		Assert.Equal("SpeechOnly does not support Pause.", error.Message);
+		Assert.Equal(PrismError.NotImplemented, Assert.IsType<PrismException>(error.InnerException).Error);
+		Assert.Equal("SpeechOnly does not support reading Rate.", Assert.Throws<NotSupportedException>(() => backend.Rate).Message);
+		Assert.Throws<NotSupportedException>(() => backend.Braille("Hello"));
+		Assert.Throws<NotSupportedException>(() => backend.GetVoices());
+	}
+
+	[Fact]
+	public void ADeclaredOperationLeftAsTheDefaultIsNotSupported() {
+		using RegistryBuilder builder = new();
+		BackendId id = builder.AddBackend("NoPause", 1, BackendFeatures.Speak | BackendFeatures.Pause, () => new SpeechOnlyBackend());
+		using Registry registry = builder.Freeze();
+		using Prism prism = new(new PrismOptions { Registry = registry });
+		using Backend backend = prism.Create(id);
+		backend.Initialize();
+		Assert.Throws<NotSupportedException>(backend.Pause);
 	}
 
 	[Fact]
@@ -91,7 +104,9 @@ public class CustomBackendTests {
 		backend.Pitch = 0.2f;
 		Assert.Equal(0.9f, backend.Rate);
 		Assert.Equal(0.2f, backend.Pitch);
-		Assert.Equal(PrismError.RangeOutOfBounds, Assert.Throws<PrismException>(() => backend.Rate = -0.1f).Error);
+		Assert.Throws<ArgumentOutOfRangeException>(() => backend.Rate = -0.1f);
+		Assert.Throws<ArgumentOutOfRangeException>(() => backend.Pitch = 1.1f);
+		Assert.Equal(0.9f, backend.Rate);
 	}
 
 	[Fact]
@@ -131,15 +146,18 @@ public class CustomBackendTests {
 	}
 
 	[Fact]
-	public void VolumeRoundTripsAndPrismGuardsItsRange() {
+	public void VolumeRoundTripsAndRefusesValuesOutOfRange() {
 		using Harness harness = new();
 		using Backend backend = harness.CreateInitialized();
 		Assert.Equal(0.5f, backend.Volume);
 		backend.Volume = 0.8f;
 		Assert.Equal(0.8f, backend.Volume);
-		Assert.Equal(PrismError.RangeOutOfBounds, Assert.Throws<PrismException>(() => backend.Volume = 1.5f).Error);
-		Assert.Equal(PrismError.RangeOutOfBounds, Assert.Throws<PrismException>(() => backend.Volume = float.NaN).Error);
-		Assert.Equal(0.8f, backend.Volume);
+		Assert.Equal("value", Assert.Throws<ArgumentOutOfRangeException>(() => backend.Volume = 1.5f).ParamName);
+		Assert.Throws<ArgumentOutOfRangeException>(() => backend.Volume = float.NaN);
+		Assert.Throws<ArgumentOutOfRangeException>(() => backend.Volume = -0.01f);
+		backend.Volume = 0f;
+		backend.Volume = 1f;
+		Assert.Equal(1f, backend.Volume);
 	}
 
 	[Fact]
@@ -360,6 +378,10 @@ public class CustomBackendTests {
 		using RegistryBuilder builder = new();
 		PrismException error = Assert.Throws<PrismException>(() => builder.AddLibrary(Path.Combine(AppContext.BaseDirectory, "no-such-plugin.dll")));
 		Assert.Equal(PrismError.LibraryLoadFailed, error.Error);
+	}
+
+	private sealed class SpeechOnlyBackend : CustomBackend {
+		public override void Speak(string text, bool interrupt) { }
 	}
 
 	private sealed class KeepingBackend : CustomBackend {

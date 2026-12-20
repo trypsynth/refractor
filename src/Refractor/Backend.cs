@@ -14,7 +14,9 @@ public sealed record Voice(int Index, string Name, string? Language);
 /// <summary>
 /// A speech, braille or screen reader output. Not thread safe: use one instance from one thread
 /// at a time. Check <see cref="GetFeatures"/> before relying on an operation, since an
-/// unsupported one throws <see cref="PrismException"/> with <see cref="PrismError.NotImplemented"/>.
+/// unsupported one throws <see cref="NotSupportedException"/>. Any operation but
+/// <see cref="Initialize"/> before initializing throws <see cref="InvalidOperationException"/>, and
+/// other failures throw <see cref="PrismException"/>.
 /// </summary>
 public sealed unsafe class Backend : IDisposable {
 	private readonly BackendHandle _handle;
@@ -45,14 +47,14 @@ public sealed unsafe class Backend : IDisposable {
 		using Lease lease = Borrow();
 		PrismError error = PrismNative.BackendInitialize(Native(lease));
 		if (error == PrismError.AlreadyInitialized) return false;
-		PrismException.ThrowIfFailed(error);
+		Check(error);
 		return true;
 	}
 
 	/// <summary>Speaks, and may return before the speech ends. Without interrupting, most backends queue.</summary>
 	public void Speak(string text, bool interrupt = false) {
 		using Lease lease = Borrow();
-		fixed (byte* native = Utf8.Encode(text, nameof(text))) PrismException.ThrowIfFailed(PrismNative.BackendSpeak(Native(lease), native, interrupt));
+		fixed (byte* native = Utf8.Encode(text, nameof(text))) Check(PrismNative.BackendSpeak(Native(lease), native, interrupt));
 	}
 
 	/// <summary>
@@ -69,7 +71,7 @@ public sealed unsafe class Backend : IDisposable {
 			fixed (byte* native = Utf8.Encode(text, nameof(text))) {
 				PrismError error = PrismNative.BackendSpeakToMemory(Native(lease), native, &DeliverAudio, (void*)GCHandle.ToIntPtr(handle));
 				delivery.Failure?.Throw();
-				PrismException.ThrowIfFailed(error);
+				Check(error);
 			}
 		} finally {
 			handle.Free();
@@ -79,31 +81,31 @@ public sealed unsafe class Backend : IDisposable {
 	/// <summary>Shows text on the user's braille display.</summary>
 	public void Braille(string text) {
 		using Lease lease = Borrow();
-		fixed (byte* native = Utf8.Encode(text, nameof(text))) PrismException.ThrowIfFailed(PrismNative.BackendBraille(Native(lease), native));
+		fixed (byte* native = Utf8.Encode(text, nameof(text))) Check(PrismNative.BackendBraille(Native(lease), native));
 	}
 
 	/// <summary>Speech and braille together. Success can mean only one of them worked.</summary>
 	public void Output(string text, bool interrupt = false) {
 		using Lease lease = Borrow();
-		fixed (byte* native = Utf8.Encode(text, nameof(text))) PrismException.ThrowIfFailed(PrismNative.BackendOutput(Native(lease), native, interrupt));
+		fixed (byte* native = Utf8.Encode(text, nameof(text))) Check(PrismNative.BackendOutput(Native(lease), native, interrupt));
 	}
 
 	/// <summary>Stops this backend's speech and drops its queue. A screen reader's own speech carries on.</summary>
 	public void Stop() {
 		using Lease lease = Borrow();
-		PrismException.ThrowIfFailed(PrismNative.BackendStop(Native(lease)));
+		Check(PrismNative.BackendStop(Native(lease)));
 	}
 
 	/// <summary>Pauses speech where it is. <see cref="Resume"/> carries on from there.</summary>
 	public void Pause() {
 		using Lease lease = Borrow();
-		PrismException.ThrowIfFailed(PrismNative.BackendPause(Native(lease)));
+		Check(PrismNative.BackendPause(Native(lease)));
 	}
 
 	/// <summary>Carries on with speech paused by <see cref="Pause"/>.</summary>
 	public void Resume() {
 		using Lease lease = Borrow();
-		PrismException.ThrowIfFailed(PrismNative.BackendResume(Native(lease)));
+		Check(PrismNative.BackendResume(Native(lease)));
 	}
 
 	/// <summary>Whether speech is in progress.</summary>
@@ -111,57 +113,60 @@ public sealed unsafe class Backend : IDisposable {
 		get {
 			using Lease lease = Borrow();
 			byte speaking;
-			PrismException.ThrowIfFailed(PrismNative.BackendIsSpeaking(Native(lease), &speaking));
+			Check(PrismNative.BackendIsSpeaking(Native(lease), &speaking), "reading IsSpeaking");
 			return speaking != 0;
 		}
 	}
 
-	/// <summary>From 0 to 1.</summary>
+	/// <summary>From 0 to 1. Setting a value outside that, or NaN, throws <see cref="ArgumentOutOfRangeException"/>.</summary>
 	public float Volume {
 		get {
 			using Lease lease = Borrow();
 			float volume;
-			PrismException.ThrowIfFailed(PrismNative.BackendGetVolume(Native(lease), &volume));
+			Check(PrismNative.BackendGetVolume(Native(lease), &volume), "reading Volume");
 			return volume;
 		}
 		set {
+			CheckLevel(value);
 			using Lease lease = Borrow();
-			PrismException.ThrowIfFailed(PrismNative.BackendSetVolume(Native(lease), value));
+			Check(PrismNative.BackendSetVolume(Native(lease), value), "setting Volume");
 		}
 	}
 
-	/// <summary>From 0 to 1, where 0.5 is always the backend's default.</summary>
+	/// <summary>From 0 to 1, where 0.5 is always the backend's default. Setting a value outside that, or NaN, throws <see cref="ArgumentOutOfRangeException"/>.</summary>
 	public float Rate {
 		get {
 			using Lease lease = Borrow();
 			float rate;
-			PrismException.ThrowIfFailed(PrismNative.BackendGetRate(Native(lease), &rate));
+			Check(PrismNative.BackendGetRate(Native(lease), &rate), "reading Rate");
 			return rate;
 		}
 		set {
+			CheckLevel(value);
 			using Lease lease = Borrow();
-			PrismException.ThrowIfFailed(PrismNative.BackendSetRate(Native(lease), value));
+			Check(PrismNative.BackendSetRate(Native(lease), value), "setting Rate");
 		}
 	}
 
-	/// <summary>From 0 to 1. Screen readers do not support it.</summary>
+	/// <summary>From 0 to 1. Screen readers do not support it. Setting a value outside that, or NaN, throws <see cref="ArgumentOutOfRangeException"/>.</summary>
 	public float Pitch {
 		get {
 			using Lease lease = Borrow();
 			float pitch;
-			PrismException.ThrowIfFailed(PrismNative.BackendGetPitch(Native(lease), &pitch));
+			Check(PrismNative.BackendGetPitch(Native(lease), &pitch), "reading Pitch");
 			return pitch;
 		}
 		set {
+			CheckLevel(value);
 			using Lease lease = Borrow();
-			PrismException.ThrowIfFailed(PrismNative.BackendSetPitch(Native(lease), value));
+			Check(PrismNative.BackendSetPitch(Native(lease), value), "setting Pitch");
 		}
 	}
 
 	/// <summary>Picks up newly installed voices. Indexes may move, so store voice names, not indexes.</summary>
 	public void RefreshVoices() {
 		using Lease lease = Borrow();
-		PrismException.ThrowIfFailed(PrismNative.BackendRefreshVoices(Native(lease)));
+		Check(PrismNative.BackendRefreshVoices(Native(lease)));
 	}
 
 	/// <summary>How many voices the backend has.</summary>
@@ -169,7 +174,7 @@ public sealed unsafe class Backend : IDisposable {
 		get {
 			using Lease lease = Borrow();
 			nuint count;
-			PrismException.ThrowIfFailed(PrismNative.BackendCountVoices(Native(lease), &count));
+			Check(PrismNative.BackendCountVoices(Native(lease), &count), "reading VoiceCount");
 			return checked((int)count);
 		}
 	}
@@ -178,7 +183,7 @@ public sealed unsafe class Backend : IDisposable {
 	public string GetVoiceName(int index) {
 		using Lease lease = Borrow();
 		byte* name;
-		PrismException.ThrowIfFailed(PrismNative.BackendGetVoiceName(Native(lease), Index(index), &name));
+		Check(PrismNative.BackendGetVoiceName(Native(lease), Index(index), &name));
 		return Utf8.Decode(name) ?? string.Empty;
 	}
 
@@ -186,7 +191,7 @@ public sealed unsafe class Backend : IDisposable {
 	public string? GetVoiceLanguage(int index) {
 		using Lease lease = Borrow();
 		byte* language;
-		PrismException.ThrowIfFailed(PrismNative.BackendGetVoiceLanguage(Native(lease), Index(index), &language));
+		Check(PrismNative.BackendGetVoiceLanguage(Native(lease), Index(index), &language));
 		string? decoded = Utf8.Decode(language);
 		return string.IsNullOrEmpty(decoded) ? null : decoded;
 	}
@@ -196,12 +201,12 @@ public sealed unsafe class Backend : IDisposable {
 		get {
 			using Lease lease = Borrow();
 			nuint index;
-			PrismException.ThrowIfFailed(PrismNative.BackendGetVoice(Native(lease), &index));
+			Check(PrismNative.BackendGetVoice(Native(lease), &index), "reading VoiceIndex");
 			return checked((int)index);
 		}
 		set {
 			using Lease lease = Borrow();
-			PrismException.ThrowIfFailed(PrismNative.BackendSetVoice(Native(lease), Index(value)));
+			Check(PrismNative.BackendSetVoice(Native(lease), Index(value)), "setting VoiceIndex");
 		}
 	}
 
@@ -219,7 +224,7 @@ public sealed unsafe class Backend : IDisposable {
 		get {
 			using Lease lease = Borrow();
 			nuint channels;
-			PrismException.ThrowIfFailed(PrismNative.BackendGetChannels(Native(lease), &channels));
+			Check(PrismNative.BackendGetChannels(Native(lease), &channels), "reading Channels");
 			return checked((int)channels);
 		}
 	}
@@ -229,7 +234,7 @@ public sealed unsafe class Backend : IDisposable {
 		get {
 			using Lease lease = Borrow();
 			nuint sampleRate;
-			PrismException.ThrowIfFailed(PrismNative.BackendGetSampleRate(Native(lease), &sampleRate));
+			Check(PrismNative.BackendGetSampleRate(Native(lease), &sampleRate), "reading SampleRate");
 			return checked((int)sampleRate);
 		}
 	}
@@ -239,7 +244,7 @@ public sealed unsafe class Backend : IDisposable {
 		get {
 			using Lease lease = Borrow();
 			nuint bitDepth;
-			PrismException.ThrowIfFailed(PrismNative.BackendGetBitDepth(Native(lease), &bitDepth));
+			Check(PrismNative.BackendGetBitDepth(Native(lease), &bitDepth), "reading BitDepth");
 			return checked((int)bitDepth);
 		}
 	}
@@ -257,6 +262,22 @@ public sealed unsafe class Backend : IDisposable {
 	private static nuint Index(int index) {
 		ArgumentOutOfRangeException.ThrowIfNegative(index);
 		return (nuint)index;
+	}
+
+	private static void CheckLevel(float value) {
+		if (float.IsNaN(value)) throw new ArgumentOutOfRangeException(nameof(value), value, "Must be from 0 to 1.");
+		ArgumentOutOfRangeException.ThrowIfNegative(value);
+		ArgumentOutOfRangeException.ThrowIfGreaterThan(value, 1f);
+	}
+
+	private void Check(PrismError error, [CallerMemberName] string operation = "") {
+		if (error == PrismError.Ok) return;
+		PrismException inner = new(error);
+		throw error switch {
+			PrismError.NotImplemented => new NotSupportedException($"{Name} does not support {operation}.", inner),
+			PrismError.NotInitialized => new InvalidOperationException($"{Name} has not been initialized. Call Initialize first.", inner),
+			_ => inner
+		};
 	}
 
 	[UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]

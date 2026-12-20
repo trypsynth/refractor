@@ -19,7 +19,7 @@ sealed class ConsoleBackend : CustomBackend {
 
 ## Features
 
-The features passed to <xref:Refractor.RegistryBuilder.AddBackend*> must name exactly the operations the backend overrides. prism only calls those, and the rest report <xref:Refractor.PrismError.NotImplemented> to whoever asks. Each operation's feature is named after it: overriding `SpeakToMemory` means declaring <xref:Refractor.BackendFeatures.SpeakToMemory>.
+The features passed to <xref:Refractor.RegistryBuilder.AddBackend*> must name exactly the operations the backend overrides. prism only calls those, and calling any other throws `NotSupportedException`. Each operation's feature is named after it: overriding `SpeakToMemory` means declaring <xref:Refractor.BackendFeatures.SpeakToMemory>.
 
 Features can also say what kind of backend it is. <xref:Refractor.BackendFeatures.IsScreenReader> or <xref:Refractor.BackendFeatures.IsSpeechEngine> classifies it, though not both, and <xref:Refractor.BackendFeatures.RequiresExplicitSelection> keeps `CreateBest` from picking it.
 

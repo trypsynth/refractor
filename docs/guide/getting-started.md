@@ -59,15 +59,21 @@ if (backend.Supports(BackendFeatures.Pause)) backend.Pause();
 
 ## Errors
 
-Every failure prism reports throws <xref:Refractor.PrismException>, whose <xref:Refractor.PrismException.Error> says what went wrong. An operation the backend does not have throws with <xref:Refractor.PrismError.NotImplemented>, and a backend that cannot start throws with <xref:Refractor.PrismError.BackendNotAvailable>.
+A mistake your code can avoid throws the .NET exception for it:
+
+* An operation the backend does not have throws `NotSupportedException`.
+* An operation on a backend that has not been initialized throws `InvalidOperationException`.
+* A volume, rate, or pitch outside 0 to 1 throws `ArgumentOutOfRangeException`.
 
 ```csharp
 try {
 	backend.Rate = 0.8f;
-} catch (PrismException error) when (error.Error == PrismError.NotImplemented) {
+} catch (NotSupportedException) {
 	// This backend keeps the user's rate.
 }
 ```
+
+Every other failure prism reports throws <xref:Refractor.PrismException>, whose <xref:Refractor.PrismException.Error> says what went wrong. For example, a backend that cannot start throws with <xref:Refractor.PrismError.BackendNotAvailable>. The `NotSupportedException` and `InvalidOperationException` above carry a `PrismException` as their `InnerException`, with prism's own error code.
 
 ## Voices, rate, pitch and volume
 

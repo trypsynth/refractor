@@ -46,6 +46,24 @@ Public Class Tests
     End Sub
 
     <Fact>
+    Public Sub AnUnsupportedOperationCanBeCaughtByItsBclException()
+        Using builder As New RegistryBuilder()
+            Dim id = builder.AddBackend("SpeechOnly", 1, BackendFeatures.Speak, Function() New CollectingBackend())
+            Using registry = builder.Freeze(), prism As New Prism(New PrismOptions With {.Registry = registry}), backend = prism.Create(id)
+                backend.Initialize()
+                Dim paused = True
+                Try
+                    backend.Pause()
+                Catch ex As NotSupportedException
+                    paused = False
+                End Try
+                Assert.False(paused)
+                Assert.Throws(Of ArgumentOutOfRangeException)(Sub() backend.Rate = 1.5F)
+            End Using
+        End Using
+    End Sub
+
+    <Fact>
     Public Sub ACustomBackendCanSpeakToMemory()
         Dim custom As New CollectingBackend()
         Using builder As New RegistryBuilder()

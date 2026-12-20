@@ -6,7 +6,10 @@ namespace Refractor;
 /// A backend written in .NET, registered with <see cref="RegistryBuilder.AddBackend"/>. Override
 /// exactly the operations named in the features passed there; prism never calls the rest.
 /// Calls for one instance never overlap, but can arrive on any thread. Throw
-/// <see cref="PrismException"/> to report a specific error; any other exception becomes
+/// <see cref="PrismException"/> to report a specific error. <see cref="NotSupportedException"/>
+/// becomes <see cref="PrismError.NotImplemented"/>, <see cref="ArgumentOutOfRangeException"/>
+/// becomes <see cref="PrismError.RangeOutOfBounds"/>, and other <see cref="ArgumentException"/>s
+/// become <see cref="PrismError.InvalidParameter"/>. Anything else becomes
 /// <see cref="PrismError.Internal"/> and is written to prism's log. If the backend is
 /// <see cref="IDisposable"/>, it is disposed when prism destroys the instance.
 /// </summary>
@@ -18,75 +21,75 @@ public abstract class CustomBackend {
 	public virtual void Initialize() { }
 
 	/// <summary>Speaks <paramref name="text"/>, after stopping current speech when <paramref name="interrupt"/> is true and otherwise after it. <see cref="BackendFeatures.Speak"/>.</summary>
-	public virtual void Speak(string text, bool interrupt) => throw NotImplemented();
+	public virtual void Speak(string text, bool interrupt) => throw Unsupported();
 
 	/// <summary>Synthesizes <paramref name="text"/> and delivers every sample through <paramref name="sink"/> before returning. <see cref="BackendFeatures.SpeakToMemory"/>.</summary>
-	public virtual void SpeakToMemory(string text, AudioSink sink) => throw NotImplemented();
+	public virtual void SpeakToMemory(string text, AudioSink sink) => throw Unsupported();
 
 	/// <summary>Shows <paramref name="text"/> on a braille display. <see cref="BackendFeatures.Braille"/>.</summary>
-	public virtual void Braille(string text) => throw NotImplemented();
+	public virtual void Braille(string text) => throw Unsupported();
 
 	/// <summary>Speaks and brailles <paramref name="text"/>. <see cref="BackendFeatures.Output"/>.</summary>
-	public virtual void Output(string text, bool interrupt) => throw NotImplemented();
+	public virtual void Output(string text, bool interrupt) => throw Unsupported();
 
 	/// <summary>Stops speech and drops anything queued. <see cref="BackendFeatures.Stop"/>.</summary>
-	public virtual void Stop() => throw NotImplemented();
+	public virtual void Stop() => throw Unsupported();
 
 	/// <summary>Pauses speech where it is. <see cref="BackendFeatures.Pause"/>.</summary>
-	public virtual void Pause() => throw NotImplemented();
+	public virtual void Pause() => throw Unsupported();
 
 	/// <summary>Carries on from <see cref="Pause"/>. <see cref="BackendFeatures.Resume"/>.</summary>
-	public virtual void Resume() => throw NotImplemented();
+	public virtual void Resume() => throw Unsupported();
 
 	/// <summary>Whether speech is in progress. <see cref="BackendFeatures.IsSpeaking"/>.</summary>
-	public virtual bool IsSpeaking() => throw NotImplemented();
+	public virtual bool IsSpeaking() => throw Unsupported();
 
 	/// <summary>Already checked by prism to be finite and within [0, 1].</summary>
-	public virtual void SetVolume(float volume) => throw NotImplemented();
+	public virtual void SetVolume(float volume) => throw Unsupported();
 
 	/// <summary>The volume, from 0 to 1. <see cref="BackendFeatures.GetVolume"/>.</summary>
-	public virtual float GetVolume() => throw NotImplemented();
+	public virtual float GetVolume() => throw Unsupported();
 
 	/// <summary>Already checked by prism to be finite and within [0, 1].</summary>
-	public virtual void SetRate(float rate) => throw NotImplemented();
+	public virtual void SetRate(float rate) => throw Unsupported();
 
 	/// <summary>The rate, from 0 to 1, where 0.5 is the engine's default. <see cref="BackendFeatures.GetRate"/>.</summary>
-	public virtual float GetRate() => throw NotImplemented();
+	public virtual float GetRate() => throw Unsupported();
 
 	/// <summary>Already checked by prism to be finite and within [0, 1].</summary>
-	public virtual void SetPitch(float pitch) => throw NotImplemented();
+	public virtual void SetPitch(float pitch) => throw Unsupported();
 
 	/// <summary>The pitch, from 0 to 1. <see cref="BackendFeatures.GetPitch"/>.</summary>
-	public virtual float GetPitch() => throw NotImplemented();
+	public virtual float GetPitch() => throw Unsupported();
 
 	/// <summary>Picks up voices installed since the last refresh. <see cref="BackendFeatures.RefreshVoices"/>.</summary>
-	public virtual void RefreshVoices() => throw NotImplemented();
+	public virtual void RefreshVoices() => throw Unsupported();
 
 	/// <summary>How many voices there are. <see cref="BackendFeatures.CountVoices"/>.</summary>
-	public virtual int CountVoices() => throw NotImplemented();
+	public virtual int CountVoices() => throw Unsupported();
 
 	/// <summary>The voice's name. An index out of range should throw <see cref="ArgumentOutOfRangeException"/>. <see cref="BackendFeatures.GetVoiceName"/>.</summary>
-	public virtual string GetVoiceName(int index) => throw NotImplemented();
+	public virtual string GetVoiceName(int index) => throw Unsupported();
 
 	/// <summary>The voice's language, such as "en-US". <see cref="BackendFeatures.GetVoiceLanguage"/>.</summary>
-	public virtual string GetVoiceLanguage(int index) => throw NotImplemented();
+	public virtual string GetVoiceLanguage(int index) => throw Unsupported();
 
 	/// <summary>Switches to the voice at <paramref name="index"/>. <see cref="BackendFeatures.SetVoice"/>.</summary>
-	public virtual void SetVoice(int index) => throw NotImplemented();
+	public virtual void SetVoice(int index) => throw Unsupported();
 
 	/// <summary>The index of the current voice. <see cref="BackendFeatures.GetVoice"/>.</summary>
-	public virtual int GetVoice() => throw NotImplemented();
+	public virtual int GetVoice() => throw Unsupported();
 
 	/// <summary>How many channels <see cref="SpeakToMemory"/> produces. <see cref="BackendFeatures.GetChannels"/>.</summary>
-	public virtual int GetChannels() => throw NotImplemented();
+	public virtual int GetChannels() => throw Unsupported();
 
 	/// <summary>The sample rate <see cref="SpeakToMemory"/> produces, in hertz. <see cref="BackendFeatures.GetSampleRate"/>.</summary>
-	public virtual int GetSampleRate() => throw NotImplemented();
+	public virtual int GetSampleRate() => throw Unsupported();
 
 	/// <summary>The engine's native bit depth. <see cref="BackendFeatures.GetBitDepth"/>.</summary>
-	public virtual int GetBitDepth() => throw NotImplemented();
+	public virtual int GetBitDepth() => throw Unsupported();
 
-	private static PrismException NotImplemented() => new(PrismError.NotImplemented);
+	private static NotSupportedException Unsupported() => new("The backend does not implement this operation.");
 }
 
 /// <summary>

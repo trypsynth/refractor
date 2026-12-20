@@ -3,7 +3,7 @@ namespace Refractor;
 /// <summary>
 /// What a backend implements, plus whether its engine is running right now. Each operation flag
 /// names the <see cref="Backend"/> member it allows; a member whose flag is missing throws
-/// <see cref="PrismException"/> with <see cref="PrismError.NotImplemented"/>.
+/// <see cref="NotSupportedException"/>.
 /// </summary>
 [Flags]
 public enum BackendFeatures : ulong {

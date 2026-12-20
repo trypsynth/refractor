@@ -29,7 +29,7 @@ Use `CreateBest` unless you need something else. `Initialize` returns `false` wh
 
 `CreateBest` and `AcquireBest` skip backends that report `BackendFeatures.RequiresExplicitSelection`, so you only get those by id. Two are built in: `BackendId.Clipboard` puts text on the clipboard, and `BackendId.NoSpeech` accepts every call and makes no sound, which is handy in tests. `BackendFeatures.IsScreenReader` and `BackendFeatures.IsSpeechEngine` tell the two kinds of backend apart.
 
-Not every backend supports every operation. Check `GetFeatures()` or `Supports(...)` first. An unsupported operation throws `PrismException` with `PrismError.NotImplemented`.
+Not every backend supports every operation. Check `GetFeatures()` or `Supports(...)` first. An unsupported operation throws `NotSupportedException`.
 
 A backend is not thread safe. Use one instance from one thread at a time, or create one per thread.
 

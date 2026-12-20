@@ -4,11 +4,11 @@ namespace Refractor;
 public enum PrismError {
 	/// <summary>Success. Refractor never throws with it.</summary>
 	Ok = 0,
-	/// <summary>The backend has not been initialized. Call <see cref="Backend.Initialize"/> first.</summary>
+	/// <summary>The backend has not been initialized. <see cref="Backend"/> throws <see cref="InvalidOperationException"/> for it.</summary>
 	NotInitialized,
 	/// <summary>An argument was not valid.</summary>
 	InvalidParameter,
-	/// <summary>The backend does not support the operation. <see cref="Backend.GetFeatures"/> says what it does support.</summary>
+	/// <summary>The backend does not support the operation. <see cref="Backend"/> throws <see cref="NotSupportedException"/> for it, and <see cref="Backend.GetFeatures"/> says what it does support.</summary>
 	NotImplemented,
 	/// <summary>The backend has no voices.</summary>
 	NoVoices,
@@ -18,7 +18,7 @@ public enum PrismError {
 	SpeakFailure,
 	/// <summary>Memory could not be allocated.</summary>
 	MemoryFailure,
-	/// <summary>A value was outside its range, such as a volume, rate or pitch outside [0, 1].</summary>
+	/// <summary>A value was outside its range. <see cref="Backend"/> checks volume, rate and pitch itself, and throws <see cref="ArgumentOutOfRangeException"/>.</summary>
 	RangeOutOfBounds,
 	/// <summary>An unexpected error inside prism or the backend. A custom backend that throws an unrecognized exception reports this.</summary>
 	Internal,

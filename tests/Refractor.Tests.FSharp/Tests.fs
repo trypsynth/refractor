@@ -34,6 +34,23 @@ let ``finds backends by matching on the try pattern`` () =
     | false, _ -> failwith "No Speech is not registered"
 
 [<Fact>]
+let ``an unsupported operation can be caught by its BCL exception`` () =
+    use builder = new RegistryBuilder()
+    let id = builder.AddBackend("SpeechOnly", 1, BackendFeatures.Speak, fun () -> CollectingBackend())
+    use registry = builder.Freeze()
+    use prism = new Prism(PrismOptions(Registry = registry))
+    use backend = prism.Create id
+    backend.Initialize() |> ignore
+    let paused =
+        try
+            backend.Pause()
+            true
+        with :? NotSupportedException ->
+            false
+    Assert.False paused
+    Assert.Throws<ArgumentOutOfRangeException>(fun () -> backend.Rate <- 1.5f) |> ignore
+
+[<Fact>]
 let ``a custom backend can speak to memory`` () =
     let custom = CollectingBackend()
     use builder = new RegistryBuilder()
