@@ -27,7 +27,7 @@
 
 	<ItemGroup>
 		<None Include="../../README.md;../../LICENSE;../../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" />
-		<None Include="../../native/prism/LICENSES/**/*" Pack="true" PackagePath="licenses/prism/%(RecursiveDir)" />
+		<None Include="../../native/prism/LICENSES/**/*" Pack="true" PackagePath="licenses/prism/" />
 		<None Include="build/Refractor.targets" Pack="true" PackagePath="buildTransitive/" />
 	</ItemGroup>
 
