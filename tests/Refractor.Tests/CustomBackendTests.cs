@@ -66,6 +66,52 @@ public class CustomBackendTests {
 	}
 
 	[Fact]
+	public void FindsTheOperationsABackendOverrides() {
+		using RegistryBuilder builder = new();
+		BackendId everything = builder.AddBackend<RecordingBackend>("Everything", 1);
+		BackendId speech = builder.AddBackend<SpeechOnlyBackend>("Speech", 1);
+		using Registry registry = builder.Freeze();
+		using Prism prism = new(new PrismOptions { Registry = registry });
+		using Backend all = prism.Create(everything);
+		using Backend one = prism.Create(speech);
+		Assert.Equal(RecordingBackend.Features | BackendFeatures.IsSupportedAtRuntime, all.GetFeatures());
+		Assert.Equal(BackendFeatures.Speak | BackendFeatures.IsSupportedAtRuntime, one.GetFeatures());
+	}
+
+	[Fact]
+	public void AFoundBackendTakesItsKindSeparately() {
+		using RegistryBuilder builder = new();
+		BackendId id = builder.AddBackend<SpeechOnlyBackend>("Reader", 1, BackendFeatures.IsScreenReader | BackendFeatures.RequiresExplicitSelection);
+		using Registry registry = builder.Freeze();
+		using Prism prism = new(new PrismOptions { Registry = registry });
+		using Backend backend = prism.Create(id);
+		Assert.Equal(BackendFeatures.Speak | BackendFeatures.IsScreenReader | BackendFeatures.RequiresExplicitSelection | BackendFeatures.IsSupportedAtRuntime, backend.GetFeatures());
+	}
+
+	[Fact]
+	public void AKindCannotNameAnOperation() {
+		using RegistryBuilder builder = new();
+		ArgumentException error = Assert.Throws<ArgumentException>(() => builder.AddBackend<SpeechOnlyBackend>("Wrong", 1, BackendFeatures.Pause));
+		Assert.Equal("kind", error.ParamName);
+	}
+
+	[Fact]
+	public void ABackendOverridingNothingIsRefused() {
+		using RegistryBuilder builder = new();
+		Assert.Throws<ArgumentException>(() => builder.AddBackend<InertBackend>("Inert", 1));
+	}
+
+	[Fact]
+	public void AMethodHidingAnOperationIsNotAnOverride() {
+		using RegistryBuilder builder = new();
+		BackendId id = builder.AddBackend<HidingBackend>("Hiding", 1);
+		using Registry registry = builder.Freeze();
+		using Prism prism = new(new PrismOptions { Registry = registry });
+		using Backend backend = prism.Create(id);
+		Assert.Equal(BackendFeatures.Speak | BackendFeatures.IsSupportedAtRuntime, backend.GetFeatures());
+	}
+
+	[Fact]
 	public void ADeclaredOperationLeftAsTheDefaultIsNotSupported() {
 		using RegistryBuilder builder = new();
 		BackendId id = builder.AddBackend("NoPause", 1, BackendFeatures.Speak | BackendFeatures.Pause, () => new SpeechOnlyBackend());
@@ -382,6 +428,14 @@ public class CustomBackendTests {
 
 	private sealed class SpeechOnlyBackend : CustomBackend {
 		public override void Speak(string text, bool interrupt) { }
+	}
+
+	private sealed class InertBackend : CustomBackend;
+
+	private sealed class HidingBackend : CustomBackend {
+		public override void Speak(string text, bool interrupt) { }
+
+		public new void Pause() { }
 	}
 
 	private sealed class KeepingBackend : CustomBackend {

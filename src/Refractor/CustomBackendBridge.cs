@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Refractor.Interop;
@@ -44,6 +46,43 @@ internal static unsafe class CustomBackendBridge {
 		if (Has(features, BackendFeatures.GetSampleRate)) vtable.GetSampleRate = &GetSampleRate;
 		if (Has(features, BackendFeatures.GetBitDepth)) vtable.GetBitDepth = &GetBitDepth;
 		return vtable;
+	}
+
+	private static readonly (string Name, Type[] Parameters, BackendFeatures Feature)[] Operations = [
+		(nameof(CustomBackend.Speak), [typeof(string), typeof(bool)], BackendFeatures.Speak),
+		(nameof(CustomBackend.SpeakToMemory), [typeof(string), typeof(AudioSink)], BackendFeatures.SpeakToMemory),
+		(nameof(CustomBackend.Braille), [typeof(string)], BackendFeatures.Braille),
+		(nameof(CustomBackend.Output), [typeof(string), typeof(bool)], BackendFeatures.Output),
+		(nameof(CustomBackend.Stop), [], BackendFeatures.Stop),
+		(nameof(CustomBackend.Pause), [], BackendFeatures.Pause),
+		(nameof(CustomBackend.Resume), [], BackendFeatures.Resume),
+		(nameof(CustomBackend.IsSpeaking), [], BackendFeatures.IsSpeaking),
+		(nameof(CustomBackend.SetVolume), [typeof(float)], BackendFeatures.SetVolume),
+		(nameof(CustomBackend.GetVolume), [], BackendFeatures.GetVolume),
+		(nameof(CustomBackend.SetRate), [typeof(float)], BackendFeatures.SetRate),
+		(nameof(CustomBackend.GetRate), [], BackendFeatures.GetRate),
+		(nameof(CustomBackend.SetPitch), [typeof(float)], BackendFeatures.SetPitch),
+		(nameof(CustomBackend.GetPitch), [], BackendFeatures.GetPitch),
+		(nameof(CustomBackend.RefreshVoices), [], BackendFeatures.RefreshVoices),
+		(nameof(CustomBackend.CountVoices), [], BackendFeatures.CountVoices),
+		(nameof(CustomBackend.GetVoiceName), [typeof(int)], BackendFeatures.GetVoiceName),
+		(nameof(CustomBackend.GetVoiceLanguage), [typeof(int)], BackendFeatures.GetVoiceLanguage),
+		(nameof(CustomBackend.SetVoice), [typeof(int)], BackendFeatures.SetVoice),
+		(nameof(CustomBackend.GetVoice), [], BackendFeatures.GetVoice),
+		(nameof(CustomBackend.GetChannels), [], BackendFeatures.GetChannels),
+		(nameof(CustomBackend.GetSampleRate), [], BackendFeatures.GetSampleRate),
+		(nameof(CustomBackend.GetBitDepth), [], BackendFeatures.GetBitDepth)
+	];
+
+	// A method that hides an operation with new instead of overriding it is its own base definition,
+	// so it does not count.
+	internal static BackendFeatures DetectFeatures([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods)] Type type) {
+		BackendFeatures features = BackendFeatures.None;
+		foreach ((string name, Type[] parameters, BackendFeatures feature) in Operations) {
+			MethodInfo? method = type.GetMethod(name, BindingFlags.Public | BindingFlags.Instance, parameters);
+			if (method is not null && method.DeclaringType != typeof(CustomBackend) && method.GetBaseDefinition().DeclaringType == typeof(CustomBackend)) features |= feature;
+		}
+		return features;
 	}
 
 	[UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]

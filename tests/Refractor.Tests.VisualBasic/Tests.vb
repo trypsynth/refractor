@@ -95,4 +95,14 @@ Public Class Tests
         End Try
         Assert.Equal({"Hello"}, received)
     End Sub
+
+    <Fact>
+    Public Sub ACustomBackendsOperationsAreFoundFromItsOverrides()
+        Using builder As New RegistryBuilder()
+            Dim id = builder.AddBackend(Of CollectingBackend)("Found", 1)
+            Using registry = builder.Freeze(), prism As New Prism(New PrismOptions With {.Registry = registry}), backend = prism.Create(id)
+                Assert.Equal(BackendFeatures.Speak Or BackendFeatures.SpeakToMemory Or BackendFeatures.IsSupportedAtRuntime, backend.GetFeatures())
+            End Using
+        End Using
+    End Sub
 End Class

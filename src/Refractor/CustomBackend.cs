@@ -3,8 +3,9 @@ using Refractor.Interop;
 namespace Refractor;
 
 /// <summary>
-/// A backend written in .NET, registered with <see cref="RegistryBuilder.AddBackend"/>. Override
-/// exactly the operations named in the features passed there; prism never calls the rest.
+/// A backend written in .NET. Override the operations it supports, and register it with
+/// <see cref="RegistryBuilder.AddBackend{T}(string, int, BackendFeatures)"/>, which finds
+/// them. prism never calls the rest.
 /// Calls for one instance never overlap, but can arrive on any thread. Throw
 /// <see cref="PrismException"/> to report a specific error. <see cref="NotSupportedException"/>
 /// becomes <see cref="PrismError.NotImplemented"/>, <see cref="ArgumentOutOfRangeException"/>

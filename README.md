@@ -45,11 +45,11 @@ The callback runs on prism's poll thread. A backend that is already running when
 
 ## Custom backends
 
-Derive from `CustomBackend`, override the operations you support, and name the same operations in the features you register with:
+Derive from `CustomBackend`, override the operations you support, and register it. `AddBackend<T>` finds the operations from your overrides:
 
 ```csharp
 using RegistryBuilder builder = new();
-BackendId id = builder.AddBackend("Console", 100, BackendFeatures.Speak, () => new ConsoleBackend());
+BackendId id = builder.AddBackend<ConsoleBackend>("Console", 100);
 using Registry registry = builder.Freeze();
 using Prism prism = new(new PrismOptions { Registry = registry });
 

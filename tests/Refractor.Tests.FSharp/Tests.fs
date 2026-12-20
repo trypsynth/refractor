@@ -76,3 +76,12 @@ let ``log messages arrive through the event`` () =
         PrismLog.MessageLogged.RemoveHandler handler
         PrismLog.SetLevel previous |> ignore
     Assert.Equal<string list>([ "Hello" ], List.ofSeq received)
+
+[<Fact>]
+let ``a custom backend's operations are found from its overrides`` () =
+    use builder = new RegistryBuilder()
+    let id = builder.AddBackend<CollectingBackend>("Found", 1)
+    use registry = builder.Freeze()
+    use prism = new Prism(PrismOptions(Registry = registry))
+    use backend = prism.Create id
+    Assert.Equal(BackendFeatures.Speak ||| BackendFeatures.SpeakToMemory ||| BackendFeatures.IsSupportedAtRuntime, backend.GetFeatures())

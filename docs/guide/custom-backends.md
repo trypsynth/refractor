@@ -4,10 +4,9 @@ A backend written in .NET sits in prism's registry beside the built-in ones, so 
 
 ```csharp
 using RegistryBuilder builder = new();
-BackendId id = builder.AddBackend("Console", 100, BackendFeatures.Speak, () => new ConsoleBackend());
+BackendId id = builder.AddBackend<ConsoleBackend>("Console", 100);
 using Registry registry = builder.Freeze();
 using Prism prism = new(new PrismOptions { Registry = registry });
-
 using Backend backend = prism.Create(id);
 backend.Initialize();
 backend.Speak("Hello");
@@ -19,9 +18,19 @@ sealed class ConsoleBackend : CustomBackend {
 
 ## Features
 
-The features passed to <xref:Refractor.RegistryBuilder.AddBackend*> must name exactly the operations the backend overrides. prism only calls those, and calling any other throws `NotSupportedException`. Each operation's feature is named after it: overriding `SpeakToMemory` means declaring <xref:Refractor.BackendFeatures.SpeakToMemory>.
+prism only calls the operations a backend declares in its features, and calling any other throws `NotSupportedException`. `AddBackend<T>` finds them for you: each operation `T` overrides becomes the feature named after it, so overriding `SpeakToMemory` declares <xref:Refractor.BackendFeatures.SpeakToMemory>.
 
-Features can also say what kind of backend it is. <xref:Refractor.BackendFeatures.IsScreenReader> or <xref:Refractor.BackendFeatures.IsSpeechEngine> classifies it, though not both, and <xref:Refractor.BackendFeatures.RequiresExplicitSelection> keeps `CreateBest` from picking it.
+Features can also say what kind of backend it is. <xref:Refractor.BackendFeatures.IsScreenReader> or <xref:Refractor.BackendFeatures.IsSpeechEngine> classifies it, though not both, and <xref:Refractor.BackendFeatures.RequiresExplicitSelection> keeps `CreateBest` from picking it. Overrides cannot show these, so pass them to `AddBackend<T>`:
+
+```csharp
+builder.AddBackend<MyScreenReader>("My Reader", 100, BackendFeatures.IsScreenReader);
+```
+
+`AddBackend<T>` creates each instance with `T`'s parameterless constructor. To create instances yourself, such as to pass them what they need, register with a factory and list the features in full. They must name exactly the operations the backend overrides:
+
+```csharp
+builder.AddBackend("Console", 100, BackendFeatures.Speak, () => new ConsoleBackend(Console.Out));
+```
 
 The priority decides where the backend falls in `CreateBest`'s order. Running screen readers are around 100, and system voices a little below.
 
@@ -35,7 +44,7 @@ Throw <xref:Refractor.PrismException> to report a particular error, such as <xre
 
 ## Threads and lifetime
 
-prism never calls one instance from two threads at once, but calls can arrive on any thread. The factory passed to `AddBackend` makes one instance per backend prism creates, and returning null fails that creation. If the backend implements `IDisposable`, it is disposed when prism destroys the instance.
+prism never calls one instance from two threads at once, but calls can arrive on any thread. prism makes one instance per backend it creates. A factory passed to `AddBackend` can return null to fail that creation. If the backend implements `IDisposable`, it is disposed when prism destroys the instance.
 
 ## Synthesizing to memory
 

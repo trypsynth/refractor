@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using Refractor.Interop;
 
@@ -15,9 +16,28 @@ public sealed unsafe class RegistryBuilder : IDisposable {
 	}
 
 	/// <summary>
+	/// Registers a backend written in .NET, with the operations <typeparamref name="T"/> overrides
+	/// as its features. prism makes a new <typeparamref name="T"/> for each backend it creates.
+	/// <paramref name="kind"/> adds what the overrides cannot show:
+	/// <see cref="BackendFeatures.IsScreenReader"/> or <see cref="BackendFeatures.IsSpeechEngine"/>,
+	/// and <see cref="BackendFeatures.RequiresExplicitSelection"/>. A backend whose constructor
+	/// takes arguments needs the overload with a factory.
+	/// </summary>
+	/// <returns>The id prism derived from <paramref name="name"/>.</returns>
+	/// <exception cref="ArgumentException"><paramref name="kind"/> names an operation, or <typeparamref name="T"/> overrides none.</exception>
+	public BackendId AddBackend<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods)] T>(string name, int priority, BackendFeatures kind = BackendFeatures.None) where T : CustomBackend, new() {
+		const BackendFeatures Kinds = BackendFeatures.IsScreenReader | BackendFeatures.IsSpeechEngine | BackendFeatures.RequiresExplicitSelection;
+		if ((kind & ~Kinds) != 0) throw new ArgumentException("Only IsScreenReader, IsSpeechEngine, and RequiresExplicitSelection can be given. The operations come from the backend's overrides.", nameof(kind));
+		BackendFeatures operations = CustomBackendBridge.DetectFeatures(typeof(T));
+		if (operations == BackendFeatures.None) throw new ArgumentException($"{typeof(T).Name} overrides no operation of CustomBackend.");
+		return AddBackend(name, priority, operations | kind, static () => new T());
+	}
+
+	/// <summary>
 	/// Registers a backend written in .NET. <paramref name="factory"/> makes one instance per
 	/// backend prism creates, and returning null fails that creation. <paramref name="features"/>
-	/// must list exactly the operations the backend overrides: prism only calls those.
+	/// must list exactly the operations the backend overrides: prism only calls those. The overload
+	/// that takes the backend's type finds them itself.
 	/// </summary>
 	/// <returns>The id prism derived from <paramref name="name"/>.</returns>
 	public BackendId AddBackend(string name, int priority, BackendFeatures features, Func<CustomBackend?> factory) {

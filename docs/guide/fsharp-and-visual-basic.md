@@ -31,7 +31,7 @@ type ConsoleBackend() =
     override _.Speak(text, _) = printfn "%s" text
 
 use builder = new RegistryBuilder()
-let id = builder.AddBackend("Console", 100, BackendFeatures.Speak, fun () -> ConsoleBackend())
+let id = builder.AddBackend<ConsoleBackend>("Console", 100)
 ```
 
 Log messages are an event:
@@ -67,6 +67,10 @@ Public Class ConsoleBackend
         sink.Write(New Single() {0F, 0F}, 1, 22050)
     End Sub
 End Class
+
+Using builder As New RegistryBuilder()
+    Dim id = builder.AddBackend(Of ConsoleBackend)("Console", 100)
+End Using
 ```
 
 ## Samples
