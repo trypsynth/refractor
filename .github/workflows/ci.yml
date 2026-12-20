@@ -225,6 +225,14 @@ jobs:
       - name: Link for devices
         run: dotnet build samples/SpeakIos -c Release -r ios-arm64 -p:EnableCodeSigning=false
 
+      # The arm64 simulator runtime pack 10.0.16 ships a dylib whose signature codesign refuses to
+      # replace, blaming the clock (dotnet/runtime#139072). The build signs every dylib again ad hoc,
+      # so the pack's own signatures can go.
+      - name: Strip the simulator runtime pack's signatures
+        run: |
+          dotnet restore samples/SpeakIos -r iossimulator-arm64
+          find ~/.dotnet/packs ~/.nuget/packages -ipath '*runtime.mono.iossimulator-arm64*' -name '*.dylib' -print -exec codesign --remove-signature {} \;
+
       - name: Build for the simulator
         run: dotnet build samples/SpeakIos -c Release -r iossimulator-arm64
 
